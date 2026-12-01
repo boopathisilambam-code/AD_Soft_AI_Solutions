@@ -144,3 +144,15 @@
 - ai-agent-development: the "AI opportunities" cards were `<article role="button">` (not allowed); now `<div role="button">`, same look.
 - New icon-only links/buttons: always add `aria-label`. `role="button"` only on `div`/`span`, not on article/section/li.
 - CSS/JS cache version is now `?v=20261128a`.
+
+## 12. Sarath & Aswani wedding card (hidden design, stored in Firebase like every invitation)
+- The card a team member built on Vercel is now the design `templates/sarath-aswani/` (empty `.hidden` file -> not in the gallery).
+- Publish it the normal way: open `create-invitation?template=sarath-aswani`, check the fields, **Publish & get link**, enter the email.
+  The invitation is saved in Firestore `premiumInvitations/<groom>-<bride>-<6 random>` and the link
+  `https://adsofttechnologies.com/invitation?id=sarath-aswani-xxxxxx` is e-mailed, exactly like other invitations.
+- Editable in the editor: names, date + countdown time, Malayalam calendar line, parents / house names, event name / time / place,
+  venue, address, phone (Call buttons), map search text (map + Directions), closing message. Defaults = the original card.
+  Photos and artwork are fixed (`assets/`). `card.js` fills the page from the data; `inv-runtime.js` is the shared runtime.
+- Was one 6.8 MB HTML file + 7.7 MB photos/music; images are now separate WebP files sized for phones (14.5 MB -> 4.4 MB,
+  music 1.1 MB loads only after the envelope is tapped). Footer: "adsofttechnologies" -> our website, Instagram/Facebook -> our pages.
+- WhatsApp preview image: `templates/sarath-aswani/og.jpg` (1200x630).
