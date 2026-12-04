@@ -29,8 +29,8 @@ $('#yes').onclick=function(){att=true;$('#yes').classList.add('on');$('#no').cla
 $('#no').onclick=function(){att=false;$('#no').classList.add('on');$('#yes').classList.remove('on')};
 $('#send').onclick=function(){var n=$('#nm').value.trim(),o=$('#ok');o.style.display='block';if(!n){o.textContent='Please enter your name.';return}o.textContent=att?'Thank you, '+n+'. We can’t wait to celebrate with you.':'Thank you, '+n+'. You will be missed.';if(att)petals(20)};
 var msg='You are warmly invited to the wedding of Karthik & Meenakshi on 15 February 2027, Chennai. ';
-$('#wa').href='https://wa.me/?text='+encodeURIComponent(msg+location.href);
-$('#cp').onclick=function(){var b=$('#cp');try{navigator.clipboard.writeText(location.href).then(function(){b.textContent='Link copied'},function(){b.textContent='Copy not allowed'})}catch(e){b.textContent='Copy not allowed'}};
+if($('#wa'))$('#wa').href='https://wa.me/?text='+encodeURIComponent(msg+location.href);
+if($('#cp'))$('#cp').onclick=function(){var b=$('#cp');try{navigator.clipboard.writeText(location.href).then(function(){b.textContent='Link copied'},function(){b.textContent='Copy not allowed'})}catch(e){b.textContent='Copy not allowed'}};
 var C=[['50% 8%','230%'],['50% 50%','300%'],['22% 74%','300%'],['50% 100%','230%'],['85% 30%','300%'],['10% 20%','300%']];
 var bt=C.map(function(c){return '<i style="--p:'+c[0]+';--s:'+c[1]+'"></i>'}).join('');$('#belt').innerHTML=bt+bt;
 var J=[['2019','First hello','A chance meeting that turned into long talks.',1],['2020','Coffee dates','Every weekend became ours.',4],['2022','Sunset walks','The sea became our favourite place.',2],['2024','The proposal','One question, one happy yes.',0],['2026','Engagement','Both families came together.',5],['2027','Wedding day','Forever begins by the sea.',3]];
@@ -106,7 +106,7 @@ function applyExtra(d){
   if(q){$('#mapOpen').href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);$('#mapDir').href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(q);
     var mf=document.querySelector('.vn iframe'),mu='https://maps.google.com/maps?q='+encodeURIComponent(q)+'&z=14&output=embed';if(mf&&mf.getAttribute('data-u')!==mu){mf.setAttribute('data-u',mu);mf.src=mu}}
   var nm=((d.groom||'')+' & '+(d.bride||''));
-  msg='You are warmly invited to the wedding of '+nm+' on '+$('.date').textContent+', '+(d.venue||'')+'. ';$('#wa').href='https://wa.me/?text='+encodeURIComponent(msg+location.href);
+  msg='You are warmly invited to the wedding of '+nm+' on '+$('.date').textContent+', '+(d.venue||'')+'. ';if($('#wa'))$('#wa').href='https://wa.me/?text='+encodeURIComponent(msg+location.href);
   document.title=nm+' – Wedding Invitation';
 }
 function applyInvitation(d){d=d||{};applyBase(d);applyExtra(d)}
