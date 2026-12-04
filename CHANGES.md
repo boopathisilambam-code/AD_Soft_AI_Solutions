@@ -145,15 +145,24 @@
 - New icon-only links/buttons: always add `aria-label`. `role="button"` only on `div`/`span`, not on article/section/li.
 - CSS/JS cache version is now `?v=20261128a`.
 
-## 12. "Blush Envelope — Kerala Wedding" template (was the Sarath & Aswani card)
+## 12. "Blush Envelope — Kerala Wedding" template
 - `templates/sarath-aswani/` is now a normal gallery template ("Blush Envelope", Wedding). The folder id stays `sarath-aswani`
-  because the published links `sarath-aswani-cfd94z` / `sarath-aswani-jaj85e` use it — do not rename it.
+  because two published invitations use it — do not rename it.
+- Demo content only: mock names / families / venue (Rahul & Anjali, Thrissur) and demo photos `assets/demo-*.webp`
+  (same demo couple as engagement-invite-2; venue = wedding-European garden). No real client names, photos or phone numbers.
+  The two published client invitations store their own text and photos in Firestore (photos point to the client's
+  hosted copy), so changing these defaults does not change them.
 - Editable: names, front photos (2, fading), date + countdown, Malayalam calendar line, families + groom/bride photos,
   event (name / time / place / photo), venue (name / address / photo / phone / map), "Our Moments" photos (first 3 = collage,
   all = scrolling strip, up to 12), closing text, background music. Artwork (garland, lotus, urns …) is fixed.
 - Photo defaults must keep the `./assets/…` form: `inv-runtime.js` reads `assets/…` (without `./`) as the SITE root `/assets/`.
-  The defaults are the original photos, so the two published invitations look exactly as before.
 - Gallery card `card.jpg` (780x1080) and WhatsApp image `og.jpg` (1200x630). Path-safety snippet + current `inv-runtime.js` like the other templates.
-- Was one 6.8 MB HTML file + 7.7 MB photos/music on Vercel; now separate WebP files sized for phones (14.5 MB -> 4.4 MB).
-- Local preview note: `serve.py` redirects `…/index.html` to `…/index` (Hostinger: to `…/`), so with the path-safety snippet
-  every template loads its files from `…/index/` locally. Test templates on Hostinger / Apache, or open `templates/<id>/` directly.
+- Default song: the editor's music field plays `templates/sarath-aswani/music.mp3` while it is empty. Any template can do this
+  with `defaultSrc: '<file>'` on its audio field (js/inv-platform.js). The preview frame itself stays muted, as before.
+- `serve.py` now redirects `…/index.html` to `…/` (like Hostinger). It used to go to `…/index`, which made the path-safety
+  snippet load every template's files from `…/index/` (unstyled preview). Restart serve.py and clear the browser cache once.
+
+## 13. wedding-invitation: crash after "remove share on whatsapp"
+- The WhatsApp / Copy link buttons were removed from `index.html`, but `js/script.js` still set `#wa` / `#cp`. The script
+  stopped at that line, so editor changes no longer reached the preview (and published data would not show).
+  Both lines now check that the button exists.

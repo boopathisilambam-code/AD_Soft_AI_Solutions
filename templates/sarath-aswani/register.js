@@ -1,7 +1,7 @@
 /* Blush Envelope — Kerala wedding (id: sarath-aswani).
-   Built for the Sarath & Aswani wedding; its two published links (sarath-aswani-cfd94z / -jaj85e) use this design,
-   so keep the folder name and the photo defaults below, or those invitations will change.
-   Editable: names, dates, families, event, venue, phone, map, closing text, photos and music. Artwork (assets/) is fixed. */
+   Keep the folder name: two published invitations use this template id (they store their own text and photos).
+   Defaults below are demo content only (mock names, demo photos in assets/demo-*). Artwork in assets/ is fixed.
+   Editable: names, dates, families, event, venue, phone, map, closing text, photos and music. */
 (function () {
   var def = {
     id: 'sarath-aswani',
@@ -14,26 +14,21 @@
     requiredLabels: { groom: 'Groom name', bride: 'Bride name', date: 'Wedding date' },
     title: function (d) { return (d.groom || '') + ' & ' + (d.bride || '') + ' · Wedding'; },
     defaults: {
-      groom: 'Sarath', bride: 'Aswani',
-      heroImage: './assets/banner-1.webp', heroImage2: './assets/banner-2.webp',
-      date: '2026-12-03', time: '11:55', calendarNote: '1202 Vrischikam 17',
-      groomParents: 'Mr. Rajappan Nair & Mrs. Shanthakumari', groomHome: 'Mattathil, Kangazha, Pathanadu',
-      brideParents: 'Mr. Surendran & Mrs. Lekha Surendran', brideHome: 'Kendramangalam, Eravinalloor, Puthuppally',
-      groomPhoto: './assets/groom.webp', bridePhoto: './assets/bride.webp',
-      eventName: 'Muhurtham', eventTime: '11:55 am – 12:15 pm', eventPlace: 'Thrikkayil Sree Subramanya Swami Temple',
-      eventPhoto: './assets/events-bg.webp',
-      venueName: 'Puthuppally Eravinalloor\nThrikkayil Sree Subramanya\nSwami Temple', venueAddress: 'Eravinalloor, Puthuppally, Kottayam',
-      venuePhoto: './assets/venue.webp',
-      phone: '+91 98765 43210', mapQuery: 'Eravinalloor Thrikkayil Sree Subramanya Swami Temple Puthuppally Kottayam',
+      groom: 'Rahul', bride: 'Anjali',
+      heroImage: './assets/demo-hero-1.webp', heroImage2: './assets/demo-hero-2.webp',
+      date: '2027-02-21', time: '10:30', calendarNote: 'Kumbham 1202',
+      groomParents: 'Mr. Suresh Menon & Mrs. Latha Suresh', groomHome: 'Thekkedath House, Thrissur',
+      brideParents: 'Mr. Mohan Das & Mrs. Sreeja Mohan', brideHome: 'Puthenveettil House, Kochi',
+      groomPhoto: './assets/demo-groom.webp', bridePhoto: './assets/demo-bride.webp',
+      eventName: 'Muhurtham', eventTime: '10:30 am – 11:00 am', eventPlace: 'Sree Lakshmi Convention Centre',
+      eventPhoto: './assets/demo-event.webp',
+      venueName: 'Sree Lakshmi\nConvention Centre', venueAddress: 'MG Road, Thrissur, Kerala',
+      venuePhoto: './assets/demo-venue.webp',
+      phone: '+91 98765 43210', mapQuery: 'MG Road, Thrissur, Kerala',
       gallery: [
-        { image: './assets/moment-car.webp', caption: 'Sarath and Aswani with the red vintage car' },
-        { image: './assets/moment-scooter.webp', caption: 'Sarath and Aswani on a vintage scooter' },
-        { image: './assets/moment-love-story.webp', caption: 'A true love story never ends' },
-        { image: './assets/moment-1.webp', caption: '' },
-        { image: './assets/moment-2.webp', caption: '' },
-        { image: './assets/moment-3.webp', caption: '' },
-        { image: './assets/moment-4.webp', caption: '' },
-        { image: './assets/moment-5.webp', caption: '' }
+        { image: './assets/demo-moment-1.webp', caption: 'Our first coffee date' },
+        { image: './assets/demo-moment-2.webp', caption: 'Mehendi evening' },
+        { image: './assets/demo-moment-3.webp', caption: 'Sadya with the family' }
       ],
       closing: 'We eagerly await celebrating this special day with you',
       music: ''
@@ -79,7 +74,7 @@
       ] },
       { title: 'Closing & Music', target: '#closing', locked: true, fields: [
         { type: 'text', path: 'closing', label: 'Message above the names', max: 90 },
-        { type: 'audio', path: 'music', label: 'Background music', hint: 'Leave empty for the default song.' }
+        { type: 'audio', path: 'music', label: 'Background music', defaultSrc: 'music.mp3', hint: 'Leave empty to use the default song. You can play it below.' }
       ] }
     ]
   };

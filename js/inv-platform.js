@@ -568,16 +568,18 @@
       const url = el('input', { id, type: 'text', placeholder: 'Upload below or paste an mp3 URL' });
       const player = el('audio', { controls: true, preload: 'none' });
       const clear = el('button', { type: 'button', class: 'ip-btn ip-btn--sm ip-btn--ghost', text: 'Remove music' });
+      /* f.defaultSrc (optional): the template's own song, playable here while the field is empty */
+      const note = el('p', { class: 'ip-hint', text: 'Default song (press play to listen):' });
       const paint = () => {
-        const v = getPath(state, f.path) || '';
-        url.value = v; player.hidden = !v; clear.hidden = !v;
-        if (v) player.src = assetUrl(v); else player.removeAttribute('src');
+        const v = getPath(state, f.path) || '', src = v || f.defaultSrc || '';
+        url.value = v; player.hidden = !src; clear.hidden = !v; note.hidden = !!v || !f.defaultSrc;
+        if (src) { const u = assetUrl(src); if (player.src !== u) player.src = u; } else player.removeAttribute('src');
       };
       const up = uploader({ kind: 'audio', accept: 'audio/*', label: 'Upload music', onDone: (u) => { setPath(state, f.path, u); paint(); changed(); } });
       url.addEventListener('change', () => { setPath(state, f.path, url.value.trim()); paint(); changed(); });
       clear.addEventListener('click', () => { setPath(state, f.path, ''); paint(); changed(); });
       paint();
-      return wrap(f, el('div', { class: 'ip-audio' }, el('div', { class: 'ip-row' }, up.nodes.slice(0, 1), clear), up.nodes.slice(1), url, player), id);
+      return wrap(f, el('div', { class: 'ip-audio' }, el('div', { class: 'ip-row' }, up.nodes.slice(0, 1), clear), up.nodes.slice(1), url, note, player), id);
     }
 
     function fGallery(f) {
@@ -1079,6 +1081,8 @@
       cards.push({ card, values });
     });
     if (!defs.length) host.append(el('p', { text: 'No templates found.' }));
+    /* "15+ Premium Designs": keep the number in step with the gallery */
+    if (defs.length) document.querySelectorAll('[data-ip-count]').forEach((n) => { n.textContent = defs.length + '+'; });
   }
 
   async function init() {
