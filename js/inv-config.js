@@ -55,6 +55,7 @@ window.INV_CONFIG = {
     'babyshower-invitation',
     'brahmin-wedding',
     'wedding-invitation-02',
+    'sarath-aswani',
   ],
 
   // Public page that renders a saved invitation (relative to site root)

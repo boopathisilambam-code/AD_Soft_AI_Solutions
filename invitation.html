@@ -32,8 +32,8 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="js/inv-config.js?v=20261203a"></script>
-  <script src="js/inv-platform.js?v=20261203a"></script>
+  <script src="js/inv-config.js?v=20261204a"></script>
+  <script src="js/inv-platform.js?v=20261204a"></script>
   <script>
   (async () => {
     const P = window.InvitationPlatform;
@@ -57,31 +57,7 @@
     const base = new URL('.', document.baseURI).href;
 
     /* After a reply is saved: open WhatsApp with the reply pre-filled for the host (guest only taps Send). */
-    const openWhatsApp = (p) => {
-      try {
-        const declined = /declin|regret|sorry|can.?t|cannot|unable|not attending|^no\b/i.test(p.attendance || '');
-        const lines = ['Hi! 😊', 'Thank you so much for the lovely invitation.', ''];
-        lines.push(`👤 *${p.name || 'Guest'}*`);
-        if (p.attendance) lines.push(`${declined ? '❌' : '✅'} *${p.attendance}*`);
-        if (p.guests && !declined) lines.push(`👥 *Guests: ${p.guests}*`);
-        if (p.phone) lines.push(`📞 ${p.phone}`);
-        if (p.message) lines.push(`💬 ${p.message}`);
-        lines.push('', declined ? 'Sorry to miss it. Sending my best wishes! 💐' : 'Looking forward to celebrating with you! 🎉');
-        const url = P.waLink(data.rsvpWhatsapp || data.whatsapp, lines.join('\n'));
-        if (!url) return;
-        const w = window.open(url, '_blank');
-        if (w) return;
-        /* popup blocked: show a one-tap button instead */
-        const old = document.getElementById('wa-fallback'); if (old) old.remove();
-        const a = document.createElement('a');
-        a.id = 'wa-fallback'; a.href = url; a.target = '_blank'; a.rel = 'noopener';
-        a.textContent = 'Send your reply on WhatsApp';
-        a.style.cssText = 'position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:99999;background:#25d366;color:#fff;font:600 15px system-ui,sans-serif;padding:13px 22px;border-radius:999px;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.3)';
-        a.addEventListener('click', () => setTimeout(() => a.remove(), 300));
-        document.body.append(a);
-        setTimeout(() => a.remove(), 20000);
-      } catch (e) { console.warn('WhatsApp open failed', e); }
-    };
+    const openWhatsApp = (p) => P.openRsvpWhatsApp(data, p);
 
     window.addEventListener('message', async (e) => {
       if (e.source !== frame.contentWindow || e.origin !== location.origin) return;

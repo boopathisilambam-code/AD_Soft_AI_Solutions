@@ -144,3 +144,16 @@
 - ai-agent-development: the "AI opportunities" cards were `<article role="button">` (not allowed); now `<div role="button">`, same look.
 - New icon-only links/buttons: always add `aria-label`. `role="button"` only on `div`/`span`, not on article/section/li.
 - CSS/JS cache version is now `?v=20261128a`.
+
+## 12. "Blush Envelope — Kerala Wedding" template (was the Sarath & Aswani card)
+- `templates/sarath-aswani/` is now a normal gallery template ("Blush Envelope", Wedding). The folder id stays `sarath-aswani`
+  because the published links `sarath-aswani-cfd94z` / `sarath-aswani-jaj85e` use it — do not rename it.
+- Editable: names, front photos (2, fading), date + countdown, Malayalam calendar line, families + groom/bride photos,
+  event (name / time / place / photo), venue (name / address / photo / phone / map), "Our Moments" photos (first 3 = collage,
+  all = scrolling strip, up to 12), closing text, background music. Artwork (garland, lotus, urns …) is fixed.
+- Photo defaults must keep the `./assets/…` form: `inv-runtime.js` reads `assets/…` (without `./`) as the SITE root `/assets/`.
+  The defaults are the original photos, so the two published invitations look exactly as before.
+- Gallery card `card.jpg` (780x1080) and WhatsApp image `og.jpg` (1200x630). Path-safety snippet + current `inv-runtime.js` like the other templates.
+- Was one 6.8 MB HTML file + 7.7 MB photos/music on Vercel; now separate WebP files sized for phones (14.5 MB -> 4.4 MB).
+- Local preview note: `serve.py` redirects `…/index.html` to `…/index` (Hostinger: to `…/`), so with the path-safety snippet
+  every template loads its files from `…/index/` locally. Test templates on Hostinger / Apache, or open `templates/<id>/` directly.

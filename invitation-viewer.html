@@ -44,8 +44,8 @@
   </script>
   <iframe id="f" title="Invitation" allow="autoplay; fullscreen" hidden></iframe>
 
-  <script src="js/inv-config.js?v=20261128a"></script>
-  <script src="js/inv-platform.js?v=20261128a"></script>
+  <script src="js/inv-config.js?v=20261204a"></script>
+  <script src="js/inv-platform.js?v=20261204a"></script>
   <script>
   (async () => {
     const P = window.InvitationPlatform;
@@ -63,24 +63,31 @@
       document.title = /^(Wedding|Engagement|Birthday|Baby shower|Housewarming)$/i.test(occ) ? `${names}${occ} Invitation` : `${names}Invitation`;
     };
     let current = null; /* JSON of the data the template is currently showing */
+    let shown = {};     /* merged data on screen: RSVP replies go to its rsvpWhatsapp / rsvpEmail */
 
     const pre = window.__INV__ && window.__INV__.id === id ? window.__INV__ : null;
 
     /* ---- RSVP (Firebase SDK is only fetched when a guest actually sends one) ---- */
     window.__invRsvp = async (m, fr) => {
       let res = { type: 'inv:rsvp:result', id: m.id, ok: true };
-      try { await P.saveRsvp(id, m.payload || {}); }
+      try {
+        await P.saveRsvp(id, m.payload || {});
+        /* host gets an e-mail + WhatsApp opens with the reply ready to send (same as invitation.html) */
+        P.notifyHost(shown, m.payload || {}, id).catch((x) => console.warn('RSVP e-mail not sent', x));
+        P.openRsvpWhatsApp(shown, m.payload || {});
+      }
       catch (err) { console.error(err); res = { type: 'inv:rsvp:result', id: m.id, ok: false, error: 'Could not send your RSVP. Please try again.' }; }
       fr.contentWindow.postMessage(res, location.origin);
     };
 
     const show = async (doc, def, fr) => {
       const data = P.mergeData(def.defaults, doc.data);
-      current = JSON.stringify(doc.data || {});
+      current = JSON.stringify(doc.data || {}); shown = data;
       const style = fr.contentDocument.createElement('style');
       style.textContent = 'html,body{overflow-x:hidden!important;scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}';
       fr.contentDocument.head.append(style);
       fr.contentWindow.postMessage({ type: 'inv:data', data, base }, location.origin);
+      P.applySkipsRetry(fr, data);   /* sections the creator switched to "Hidden" */
       fr.hidden = false; state.textContent = '';
     };
 
@@ -91,8 +98,9 @@
         if (!live || live.status === 'unpublished') return;
         const next = JSON.stringify(live.data || {});
         if (next === current) return;
-        current = next;
-        frame.contentWindow.postMessage({ type: 'inv:data', data: P.mergeData(def.defaults, live.data), base }, location.origin);
+        current = next; shown = P.mergeData(def.defaults, live.data);
+        frame.contentWindow.postMessage({ type: 'inv:data', data: shown, base }, location.origin);
+        P.applySkips(frame, shown);
       } catch (e) { /* offline / rules – the embedded copy is already on screen */ }
     };
 

@@ -54,6 +54,9 @@ class LocalSiteHandler(SimpleHTTPRequestHandler):
             else:
                 if relative_path.lower() == "index.html":
                     clean_path = "/"
+                elif relative_path.lower().endswith("/index.html"):
+                    # /templates/x/index.html -> /templates/x/ (like Hostinger; "/templates/x/index" breaks the templates' relative paths)
+                    clean_path = "/" + relative_path[:-len("index.html")]
                 else:
                     clean_path = "/" + relative_path[:-5]
                 if parsed.query:

@@ -95,6 +95,34 @@
     if (!res.ok) { let t = ''; try { t = await res.text(); } catch (e) { /* ignore */ } console.warn('[RSVP e-mail] EmailJS refused it:', res.status, t); }
     return res.ok;
   }
+  /* After an RSVP is saved: open WhatsApp with the reply pre-filled for the host (guest only taps Send).
+     Shared by invitation.html and invitation-viewer.html (the page Hostinger serves for share links). */
+  function openRsvpWhatsApp(data, p) {
+    try {
+      p = p || {};
+      const declined = /declin|regret|sorry|can.?t|cannot|unable|not attending|^no\b/i.test(p.attendance || '');
+      const lines = ['Hi! 😊', 'Thank you so much for the lovely invitation.', ''];
+      lines.push(`👤 *${p.name || 'Guest'}*`);
+      if (p.attendance) lines.push(`${declined ? '❌' : '✅'} *${p.attendance}*`);
+      if (p.guests && !declined) lines.push(`👥 *Guests: ${p.guests}*`);
+      if (p.phone) lines.push(`📞 ${p.phone}`);
+      if (p.message) lines.push(`💬 ${p.message}`);
+      lines.push('', declined ? 'Sorry to miss it. Sending my best wishes! 💐' : 'Looking forward to celebrating with you! 🎉');
+      const url = waLink((data && (data.rsvpWhatsapp || data.whatsapp)) || '', lines.join('\n'));
+      if (!url) return;
+      const w = window.open(url, '_blank');
+      if (w) return;
+      /* popup blocked: show a one-tap button instead */
+      const old = document.getElementById('wa-fallback'); if (old) old.remove();
+      const a = document.createElement('a');
+      a.id = 'wa-fallback'; a.href = url; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = 'Send your reply on WhatsApp';
+      a.style.cssText = 'position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:99999;background:#25d366;color:#fff;font:600 15px system-ui,sans-serif;padding:13px 22px;border-radius:999px;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.3)';
+      a.addEventListener('click', () => setTimeout(() => a.remove(), 300));
+      document.body.append(a);
+      setTimeout(() => a.remove(), 20000);
+    } catch (e) { console.warn('WhatsApp open failed', e); }
+  }
 
   const preparePreviewFrame = (frame) => {
     const doc = frame.contentDocument;
@@ -1069,7 +1097,7 @@
 
   window.InvitationPlatform = {
     register, loadTemplate, entryUrl, mergeData, getInvitation, saveRsvp, listRsvps, upload,
-    applySkips, applySkipsRetry, notifyHost, waLink, waDigits,
+    applySkips, applySkipsRetry, notifyHost, openRsvpWhatsApp, waLink, waDigits,
     openEditor, renderGrid, shareUrl, config: CFG,
   };
 
