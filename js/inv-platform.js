@@ -53,15 +53,107 @@
   };
   /* Sections the creator switched off (data._off = list of section selectors, e.g. ['#story']).
      Works for every template: the selectors are hidden inside the (same-origin) invitation frame. */
+  /* A wrapper left with only its heading (e.g. "Wedding Details" after Ceremony and Reception are off) is hidden too. */
+  const isHeading = (n) => /^(H[1-6]|P|HR|BR|HEADER|STYLE|SCRIPT)$/i.test(n.tagName) || n.tagName.toLowerCase() === 'svg'
+    || /eyebrow|title|head|ornament|divider|kicker|sprig/i.test(n.getAttribute('class') || '');
+  const hideEmptyWraps = (doc, off) => {
+    doc.querySelectorAll('[data-inv-empty]').forEach((n) => n.removeAttribute('data-inv-empty'));
+    const gone = new Set();
+    off.forEach((t) => doc.querySelectorAll(t).forEach((n) => gone.add(n)));
+    for (const n of gone) {   /* a Set also visits wrappers added during the loop */
+      const p = n.parentElement;
+      if (!p || /^(HTML|BODY|MAIN)$/.test(p.tagName) || gone.has(p)) continue;
+      if (Array.from(p.children).every((c) => gone.has(c) || c.hidden || isHeading(c))) { p.setAttribute('data-inv-empty', ''); gone.add(p); }
+    }
+  };
+  /* ---------------- common colours (every template) ----------------
+     Saved in data._style. An empty value keeps the template's own colour. */
+  const HEX = /^#[0-9a-f]{6}$/i;
+  const BANNER = ':is(#hero,#s-hero,#cover,#s-cover,.hero,.cover,.banner,[class*="hero" i],[class*="banner" i],body>header,main>header)';
+  const HEAD = ':is(h1,h2,h3,h4,h5,h6,[class*="title" i],[class*="heading" i])';
+  const styleCss = (st) => {
+    const c = (k) => (HEX.test((st || {})[k] || '') ? st[k] : '');
+    const ink = (v) => `{color:${v}!important;-webkit-text-fill-color:${v}!important}`;
+    const out = [];
+    const a = c('bg1') || c('bg2'), b = c('bg2') || a;
+    if (a) {
+      const dir = ['180deg', '135deg', '90deg', '45deg'].includes(st.bgDir) ? st.bgDir : '180deg';
+      out.push(`body,body [data-inv-bg]{background:linear-gradient(${dir},${a},${b})!important}`);
+      out.push('body [data-inv-pbg="before"]::before,body [data-inv-pbg="after"]::after{background:transparent!important}');
+    }
+    if (c('text')) out.push(`body,body :is(p,li,span,div,label,small,strong,em,time,address,blockquote,td):not(button,button *,[data-inv-btn],[data-inv-btn] *)${ink(c('text'))}`);
+    if (c('heading')) out.push(`:root body ${HEAD},:root body ${HEAD} *${ink(c('heading'))}`);
+    if (c('banner')) out.push(`:root body ${BANNER},:root body ${BANNER} :not(button,button *,[data-inv-btn],[data-inv-btn] *)${ink(c('banner'))}`);
+    /* buttons: normal and hover */
+    const B = ':root body [data-inv-btn]', H = `${B}:is(:hover,:focus-visible)`;
+    const fill = (v) => `{background:${v}!important;border-color:${v}!important}`;
+    if (c('btnBg')) out.push(B + fill(c('btnBg')));
+    if (c('btnText')) out.push(`${B},${B} *${ink(c('btnText'))}`);
+    if (c('btnHoverBg')) out.push(H + fill(c('btnHoverBg')));
+    else if (c('btnBg')) out.push(`${H}{filter:brightness(.9)}`);
+    if (c('btnHoverText')) out.push(`${H},${H} *${ink(c('btnHoverText'))}`);
+    return out.join('\n');
+  };
+  /* mark what takes the new colours: every block that paints its own background, and every button.
+     Banner / envelope photos and fixed overlays stay as they are. */
+  const KEEP_PHOTO = `${BANNER},[id*="intro" i],[class*="intro" i],[id*="envelope" i],[class*="envelope" i],[class*="gallery" i] *`;
+  const painted = (cs) => cs.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(cs.backgroundColor);
+  const BTN = 'button,input[type="submit"],input[type="button"],[role="button"],a';
+  const tagColours = (doc, st) => {
+    const has = (...k) => k.some((x) => HEX.test((st || {})[x] || ''));
+    const view = doc.defaultView;
+    if (has('btnBg', 'btnText', 'btnHoverBg', 'btnHoverText', 'text', 'banner')) {
+      doc.querySelectorAll(BTN).forEach((n) => {
+        if (n.hasAttribute('data-inv-btn') || n.querySelector('img,video') || n.offsetHeight > 120) return;
+        const cs = view.getComputedStyle(n);
+        if (cs.backgroundImage.includes('url(')) return;
+        /* a plain text link is not a button */
+        if (n.tagName === 'A' && !/btn|button/i.test(n.getAttribute('class') || '') && !painted(cs) && !parseFloat(cs.borderTopWidth)) return;
+        n.setAttribute('data-inv-btn', '');
+      });
+    }
+    if (!has('bg1', 'bg2')) {
+      doc.querySelectorAll('[data-inv-bg],[data-inv-pbg]').forEach((n) => { n.removeAttribute('data-inv-bg'); n.removeAttribute('data-inv-pbg'); });
+      return;
+    }
+    const wide = doc.documentElement.clientWidth * 0.85;
+    doc.body.querySelectorAll('section,footer,header,main,article,div').forEach((n) => {
+      const block = /^(SECTION|FOOTER|MAIN)$/.test(n.tagName);
+      if (!block && (n.offsetWidth < wide || n.offsetHeight < 60)) return;
+      const cs = view.getComputedStyle(n);
+      if (cs.position === 'fixed') return;
+      if (!n.hasAttribute('data-inv-bg') && painted(cs) && !(cs.backgroundImage.includes('url(') && n.matches(KEEP_PHOTO))) n.setAttribute('data-inv-bg', '');
+      /* some templates paint the section on a ::before / ::after layer */
+      ['before', 'after'].forEach((side) => {
+        const ps = view.getComputedStyle(n, '::' + side);
+        if (ps.content === 'none' || ps.position !== 'absolute' || !painted(ps) || ps.backgroundImage.includes('url(')) return;
+        if (parseFloat(ps.width) >= n.offsetWidth * 0.9 && parseFloat(ps.height) >= n.offsetHeight * 0.9) n.setAttribute('data-inv-pbg', side);
+      });
+    });
+  };
+  /* sections that open or render later (after the envelope, on scroll) get tagged too */
+  const watchColours = (doc) => {
+    const W = doc.defaultView;
+    if (doc.__invColourWatch || !doc.body || !W.MutationObserver) return;
+    doc.__invColourWatch = true;
+    let wait = 0;
+    const run = () => { if (!wait) wait = setTimeout(() => { wait = 0; tagColours(doc, (doc.__invData || {})._style); }, 200); };
+    new W.MutationObserver(run).observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'open'] });
+  };
   const applySkips = (frame, data) => {
     try {
       const doc = frame && frame.contentDocument; if (!doc || !doc.head) return;
-      const off = (Array.isArray(data && data._off) ? data._off : []).filter((t) => /^[#.][\w-]+$/.test(t));
-      const css = off.map((t) => `${t}{display:none!important}`).join('\n');
+      doc.__invData = data || {};   /* always the latest, also for the watcher below */
       const put = () => {
+        const d = doc.__invData;
+        const off = (Array.isArray(d._off) ? d._off : []).filter((t) => /^[#.][\w-]+$/.test(t));
+        const css = off.concat('[data-inv-empty]').map((t) => `${t}{display:none!important}`).join('\n') + '\n' + styleCss(d._style);
         let st = doc.getElementById('inv-skip-style');
         if (!st) { st = doc.createElement('style'); st.id = 'inv-skip-style'; doc.head.append(st); }
         if (st.textContent !== css) st.textContent = css;
+        hideEmptyWraps(doc, off);
+        tagColours(doc, d._style);
+        watchColours(doc);
       };
       put();
       /* the template may re-render and drop our style tag: put it back */
@@ -494,6 +586,22 @@ lines.push('', 'Warm regards,', p.name || 'Guest');
         { type: 'text', path: 'rsvpWhatsapp', required: true, label: 'Your WhatsApp number', placeholder: '98765 43210', max: 18, inputmode: 'tel', hint: 'When a guest replies, WhatsApp opens with their reply ready to send to this number. 10-digit Indian numbers get +91 automatically.', disclaimer: 'Disclaimer: this must be a number that is active on WhatsApp. Guests are taken to a WhatsApp chat with this number when they reply, so they will be able to see it.' },
         { type: 'text', path: 'rsvpEmail', required: true, label: 'Your email', placeholder: 'you@gmail.com', max: 120, inputmode: 'email', hint: 'Every guest reply is also emailed here. All replies are saved under “View guest replies” after you publish.' });
     });
+    /* every template gets the same colour step */
+    def.schema = def.schema || [];
+    if (!def.schema.some((g) => g.common === 'colours')) {
+      def.schema.push({ common: 'colours', title: 'Colours', help: 'Change any colour. “Use default” brings back the template’s own colour.', fields: [
+        { type: 'colour', path: '_style.bg1', label: 'Background colour 1 (start)' },
+        { type: 'colour', path: '_style.bg2', label: 'Background colour 2 (end)', hint: 'Pick two different colours for a gradient.' },
+        { type: 'select', path: '_style.bgDir', label: 'Gradient direction', options: [['180deg', 'Top to bottom'], ['135deg', 'Diagonal, from top left'], ['90deg', 'Left to right'], ['45deg', 'Diagonal, from bottom left']] },
+        { type: 'colour', path: '_style.text', label: 'Text colour' },
+        { type: 'colour', path: '_style.heading', label: 'Heading colour' },
+        { type: 'colour', path: '_style.banner', label: 'Banner text colour' },
+        { type: 'colour', path: '_style.btnBg', label: 'Button colour' },
+        { type: 'colour', path: '_style.btnText', label: 'Button text colour' },
+        { type: 'colour', path: '_style.btnHoverBg', label: 'Button hover colour' },
+        { type: 'colour', path: '_style.btnHoverText', label: 'Button hover text colour' },
+      ] });
+    }
     const draftKey = `inv:draft:${def.id}`;
     let state; let editingId = null; let notice = '';
     if (doc) {
@@ -767,7 +875,26 @@ lines.push('', 'Warm regards,', p.name || 'Guest');
       return wrap(f, el('div', {}, list, add), 'x');
     }
 
-    const builders = { image: fImage, audio: fAudio, gallery: fGallery, list: fList };
+    function fColour(f) {
+      const id = 'ipf' + (++uidc);
+      const input = el('input', { id, type: 'color' });
+      const status = el('span', { class: 'ip-hint' });
+      const clear = el('button', { type: 'button', class: 'ip-btn ip-btn--sm', text: 'Use default' });
+      const paint = () => {
+        const v = getPath(state, f.path) || '';
+        input.value = v || '#ffffff';
+        status.textContent = v ? v : 'Template default';
+        clear.hidden = !v;
+      };
+      const pick = () => { setPath(state, f.path, input.value); paint(); changed(); };
+      input.addEventListener('input', pick);
+      input.addEventListener('change', pick);
+      clear.addEventListener('click', () => { setPath(state, f.path, ''); paint(); changed(); });
+      paint();
+      return wrap(f, el('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap' }, input, status, clear), id);
+    }
+
+    const builders = { colour: fColour, image: fImage, audio: fAudio, gallery: fGallery, list: fList };
     const buildField = (f) => (builders[f.type] || fInput)(f);
 
     const rail = $('.ip-rail', modal);
@@ -778,6 +905,7 @@ lines.push('', 'Warm regards,', p.name || 'Guest');
     const groupsAll = def.schema;
     const switchField = (g) => (g.fields[0] && g.fields[0].type === 'toggle' ? g.fields[0] : null);   /* template's own "Show … section" toggle */
     const lockedStep = (g) => g === groupsAll[0] || g.target === 'footer' || g.target === '#hero' || g.locked === true
+      || (!g.target && !switchField(g))   /* nothing on the page to hide, so no switch */
       || (def.required || []).some((p) => g.fields.some((f) => f.path === p));
     const offList = () => (state._off = Array.isArray(state._off) ? state._off : []);
     const isOn = (g) => { if (lockedStep(g)) return true; const t = switchField(g); return t ? !!getPath(state, t.path) : !offList().includes(g.target); };

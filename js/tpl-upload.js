@@ -62,6 +62,37 @@
     return { files, size };
   }
 
+  /* images/, videos/, assets/ paths mentioned in the code */
+  const REF = /["'`(]\s*(?:\.\/)?((?:images|videos|assets)\/[^"'`()?#<>\n]+?\.(?:jpe?g|png|webp|gif|avif|svg|mp4|webm|mp3|m4a|wav|ogg))(?=["'`)?#])/gi;
+
+  /* Files the code asks for but the zip does not have. Names are case-sensitive on the server. */
+  function missingRefs(files) {
+    const have = new Set(files.map((f) => f.path)), miss = new Set();
+    for (const f of files) {
+      if (!/^(html|css|js|json)$/.test(ext(f.path))) continue;
+      for (const m of new TextDecoder().decode(f.data).matchAll(REF)) if (!have.has(m[1])) miss.add(m[1]);
+    }
+    return [...miss];
+  }
+
+  /* The editor reads "images/…" in register.js as the WEBSITE's images folder.
+     Point the ones that are inside this zip at templates/{id}/ instead. */
+  function localizePaths(files, def, root) {
+    const have = new Set(files.map((f) => f.path));
+    const reg = files.find((f) => f.path === 'register.js');
+    const full = (p) => `${root}templates/${def.id}/${p}`;
+    const code = new TextDecoder().decode(reg.data).replace(/(["'`])(?:\.\/)?((?:images|videos|assets)\/[^"'`\n]+?)\1/g,
+      (all, q, p) => (have.has(p) ? q + full(p) + q : all));
+    reg.data = new TextEncoder().encode(code);
+    const card = def.card.replace(/^\.\//, '');
+    if (have.has(card)) def.card = full(card);
+  }
+
+  function summary(files) {
+    const count = (re) => files.filter((f) => re.test(ext(f.path))).length;
+    return `${count(/^(jpe?g|png|webp|gif|avif|svg|ico)$/)} images, ${count(/^(mp4|webm)$/)} videos, ${count(/^(mp3|m4a|wav|ogg)$/)} audio`;
+  }
+
   /* Runs register.js in a sandboxed frame (no access to this page or the login) to read the template's details. */
   function probe(code) {
     return new Promise((resolve, reject) => {
@@ -113,6 +144,8 @@
       [/did not call/, 'register.js must contain InvitationPlatform.register({ id: "my-birthday", name: "My Birthday", … }). A plain web page script will not work.'],
       [/has an error/, 'Open register.js and correct the line with the error, then zip again.'],
       [/already (published|used)/, 'Change the id in register.js, then zip again.'],
+      [/not allowed/, 'Videos must be .mp4 or .webm, pictures .jpg .png .webp .gif .avif or .svg. Convert .mov and .heic files first.'],
+      [/larger than/, 'Compress the video (720p mp4 is enough for phones) and zip again.'],
       [/could not be opened/, 'Use a normal .zip file (not .rar or .7z).'],
     ];
     const hit = tips.find(([re]) => re.test(msg));
@@ -125,7 +158,7 @@
     const m = ctx.openModal('Upload a template',
       '<div class="f"><label for="tplZip" id="tplDrop" style="display:block;border:2px dashed var(--muted);border-radius:12px;padding:24px;text-align:center;cursor:pointer">' +
       '<b>Drag your zip here, or choose a file</b><br><input type="file" id="tplZip" accept=".zip" style="margin-top:10px"></label>' +
-      `<div class="hint">The zip needs these three files (up to ${LIMITS.zipMB} MB):<br>index.html: the invitation page<br>register.js: the template's id and name<br>card.jpg: the gallery picture</div></div>` +
+      `<div class="hint">Zip the whole template folder. It must have:<br>index.html: the invitation page<br>register.js: the template's id and name<br>card.jpg: the gallery picture<br>It can also have folders such as images/ and videos/, plus CSS, music and fonts.<br>Limits: zip ${LIMITS.zipMB} MB, unpacked ${LIMITS.totalMB} MB, one file ${LIMITS.fileMB} MB, ${LIMITS.files} files.</div></div>` +
       '<img id="tplThumb" alt="Gallery card preview" hidden style="display:block;max-height:180px;max-width:100%;margin:0 auto 10px;border-radius:8px">' +
       '<div id="tplReport" role="status" style="white-space:pre-line"></div><div class="bar-progress" id="tplProg" hidden><i></i></div>', 'Upload as draft', async () => {
       if (!ready) { ctx.toast('Choose a zip that passes the checks first.', true); return false; }
@@ -174,6 +207,9 @@
         const z = await readZip(f, window.JSZip);
         const def = await probe(new TextDecoder().decode(z.files.find((x) => x.path === 'register.js').data));
         checkDef(def, z.files);
+        const missing = missingRefs(z.files);
+        localizePaths(z.files, def, new URL('.', document.baseURI).pathname);
+        z.size = z.files.reduce((n, x) => n + x.data.length, 0);
         const snap = await ctx.db.collection('templates').doc(def.id).get();
         const old = snap.exists ? snap.data() : null;
         if (old && old.status === 'published') throw new Error(`"${def.id}" is already published. Give this template a new id.`);
@@ -182,7 +218,8 @@
         ready = { def, ...z, old, version: old ? old.version + 1 : 1 };
         const card = z.files.find((x) => x.path === 'card.jpg');
         if (card) { if (thumb.src) URL.revokeObjectURL(thumb.src); thumb.src = URL.createObjectURL(new Blob([card.data], { type: card.type })); thumb.hidden = false; }
-        report.textContent = `✅ Ready: ${def.name} (${def.id}), ${z.files.length} files, ${(z.size / MB).toFixed(1)} MB.` + (old ? '\nThis replaces the earlier draft.' : '') + '\nNext: press “Upload as draft”, then Preview and Publish.';
+        report.textContent = `✅ Ready: ${def.name} (${def.id}), ${z.files.length} files (${summary(z.files)}), ${(z.size / MB).toFixed(1)} MB.` +
+          (missing.length ? `\n⚠️ Used in the code but not in the zip (check the spelling and capital letters):\n${missing.slice(0, 8).join('\n')}${missing.length > 8 ? `\n…and ${missing.length - 8} more` : ''}` : '') + (old ? '\nThis replaces the earlier draft.' : '') + '\nNext: press “Upload as draft”, then Preview and Publish.';
       } catch (err) { if (mine === run) { const msg = ctx.niceError(err); report.textContent = '❌ ' + msg + howToFix(msg); } }
     });
   }
@@ -224,6 +261,6 @@
     });
   }
 
-  const api = { readZip, checkDef, probe, openUpload, drawDrafts, LIMITS };
+  const api = { readZip, checkDef, missingRefs, localizePaths, probe, openUpload, drawDrafts, LIMITS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else window.TemplateUpload = api;
 })();
