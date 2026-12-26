@@ -990,7 +990,7 @@ B(oc,'Show / hide card',()=>{show=!show;if(D.cover=='none'){D.cover='envelope';d
 B(oc,'Card image',()=>upload(u=>{D.cimg=u;commit();peek()}));B(oc,'Remove image',()=>{D.cimg='';commit();peek()});
 const seal=document.createElement('select');seal.add(new Option('No SVG seal',''));Object.keys(SVG).forEach(n=>seal.add(new Option(n)));oc.append(seal);seal.onchange=()=>{D.csvg=seal.value;commit();peek()};
 panes[5].addEventListener('input',()=>{['cover','ctext','cbox','cc1','cc2','ct','cfont','seal'].forEach(n=>D[n]=$(n).value);peek()});
-const c0=cover;cover=()=>{const c=c0();if(!c)return;if(D.cimg)c.querySelectorAll('i').forEach((p,i)=>{const h=/doors|swing/.test(D.cover),v=D.cover=='gate';p.style.setProperty('background',`url("${D.cimg}") ${h&&i?'100%':'0'} ${v&&i?'100%':'0'}/${h?'200% 100%':v?'100% 200%':'cover'}`,'important')});
+const c0=cover;cover=()=>{const c=c0();if(!c)return;if(D.cimg)c.querySelectorAll('i').forEach((p,i)=>{p.style.setProperty('border','0','important');const h=/doors|swing/.test(D.cover),v=D.cover=='gate';p.style.setProperty('background',`url("${D.cimg}") ${h&&i?'100%':'0'} ${v&&i?'100%':'0'}/${h?'200% 100%':v?'100% 200%':'cover'}`,'important')});
  if(SVG[D.csvg])c.lastChild.insertAdjacentHTML('afterbegin',`<svg width="90" height="90" style="display:block;margin:0 auto 10px" viewBox="0 0 100 ${SVG[D.csvg][0]}" fill="none" stroke="currentColor" stroke-width="2">${SVG[D.csvg][1]}</svg>`);return c};
 
 /* 3 scratch colours, RSVP target, design choice */
@@ -1059,7 +1059,7 @@ const extra=function(root){
  [root,...document.querySelectorAll('.cover')].forEach(n=>{const w=document.createTreeWalker(n,4);let x;while(x=w.nextNode())if(x.nodeValue.includes('{guest}'))x.nodeValue=x.nodeValue.replace('{guest}',name)});
  const a=root.querySelector('audio');if(a)document.addEventListener('pointerdown',()=>a.play().catch(()=>{}),{once:true});
  root.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>navigator.share?navigator.share({url:location.href}).catch(()=>{}):open('https://wa.me/?text='+encodeURIComponent(location.href)));
- if(root.dataset.confetti)for(let i=0;i<60;i++){const s=document.createElement('span');s.style.cssText=`position:fixed;z-index:150;pointer-events:none;top:0;left:${Math.random()*100}%;width:8px;height:14px;background:hsl(${i*47},85%,60%);animation:fall ${2+Math.random()*3}s ${Math.random()*2}s linear both;--h:110vh`;document.body.append(s);setTimeout(()=>s.remove(),7000)}};
+ const boom=()=>{if(root.dataset.confetti)for(let i=0;i<60;i++){const s=document.createElement('span');s.style.cssText=`position:fixed;z-index:150;pointer-events:none;top:0;left:${Math.random()*100}%;width:8px;height:14px;background:hsl(${i*47},85%,60%);animation:fall ${2+Math.random()*3}s ${Math.random()*2}s linear both;--h:110vh`;document.body.append(s);setTimeout(()=>s.remove(),7000)}};const cv=document.querySelector('.cover');cv?cv.addEventListener('click',boom,{once:true}):boom()};
 live=new Function('root',`(${live})(root);(${extra})(root)`);
 draw();
 }
@@ -1094,8 +1094,12 @@ const card=async()=>{const c=document.createElement('canvas');c.width=600;c.heig
  const gr=g.createLinearGradient(0,0,0,554);gr.addColorStop(0,D.c1);gr.addColorStop(1,D.c2);g.fillStyle=gr;g.fillRect(0,0,400,554);
  const img=src=>new Promise(ok=>{const m=new Image();m.onload=()=>ok(m);m.onerror=()=>ok();m.src=src});
  if(D.bg){const m=await img(D.bg);if(m)g.drawImage(m,0,0,400,554)}
+ const fit=(m,x,y,w,h)=>{const r=Math.max(w/m.width,h/m.height);g.drawImage(m,(m.width-w/r)/2,(m.height-h/r)/2,w/r,h/r,x,y,w,h)};
+ const bg=D.sec[0];if(bg){if(bg.img){const m=await img(bg.img);if(m){g.globalAlpha=bg.op/100;fit(m,0,0,400,640);g.globalAlpha=1}}if(+bg.ta){g.globalAlpha=bg.ta/100;g.fillStyle=bg.tint;g.fillRect(0,0,400,640);g.globalAlpha=1}}
  await document.fonts.ready;
- for(const e of D.els){if(e.y>500||e.hid)continue;if(e.src){const m=await img(e.src);if(m)g.drawImage(m,e.x,e.y,e.w,e.h||e.w*m.height/m.width)}
+ for(const e of D.els){if(e.y>500||e.hid)continue;
+  if(e.fill&&!e.src){g.globalAlpha=e.op/100;g.fillStyle=e.fill;g.beginPath();g.roundRect(e.x,e.y,e.w,e.h||e.size*1.6,Math.min(e.rad,e.w/2,(e.h||40)/2));g.fill();g.globalAlpha=1}
+  if(SVG[e.svg]){const vh=SVG[e.svg][0],m=await img('data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${e.w}" height="${e.w*vh/100}" viewBox="0 0 100 ${vh}" color="${e.color}" fill="none" stroke="${e.color}" stroke-width="1.5">${SVG[e.svg][1]}</svg>`));if(m)g.drawImage(m,e.x,e.y)}if(e.src){const m=await img(e.src);if(m)g.drawImage(m,e.x,e.y,e.w,e.h||e.w*m.height/m.width)}
   else if(e.text&&!e.shape){g.fillStyle=e.color;g.font=`${e.size}px "${e.font}"`;g.textAlign='center';g.textBaseline='top';e.text.split('\n').forEach((t,i)=>g.fillText(t,e.x+e.w/2,e.y+i*e.size*1.3,e.w))}}
  return c.toDataURL('image/jpeg',.88)};
 const bytes=u=>Uint8Array.from(atob(u.split(',')[1]),c=>c.charCodeAt(0));
