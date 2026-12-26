@@ -1084,6 +1084,10 @@ const listen=function(){
   document.querySelectorAll('[data-date]').forEach(n=>{const v=d[n.dataset.date];if(!v)return;const x=new Date(v+'T10:00');if(isNaN(x))return;if(n.dataset.t){n.dataset.t=v+'T10:00';return}
    const b=n.querySelectorAll('b'),mo=x.toLocaleString('en',{month:'short'});(b.length==1?[x.getDate()+' '+x.toLocaleString('en',{month:'long'})+' '+x.getFullYear()]:[x.getDate(),mo,x.getFullYear()]).forEach((t,i)=>{if(b[i])b[i].textContent=t})})});
  if(/[?&]skip=1/.test(location.search))document.querySelector('.cover')?.click();
+ {const st=document.getElementById('stage'),s=st&&st.querySelector(':scope>section');if(s){const H=parseFloat(s.style.height),els=[...s.children].map(n=>({n,t:parseFloat(n.style.top)||0,w:n.offsetWidth,h:n.offsetHeight}));
+ const run=()=>{const z=Math.min(innerWidth/400,1.4),h=innerHeight/z,r=Math.max(1,h/H);st.style.zoom=z;s.style.height=H*r+'px';s.style.zoom=Math.min(1,h/H);s.style.width='400px';s.style.margin='0 auto';s.style.overflow='hidden';
+  els.forEach(o=>{const bg=o.n.classList.contains('secbg'),full=bg||(o.w>=380&&o.h>=H*.8);o.n.style.top=(full?o.t*r:o.t*r+o.h*(r-1)/2)+'px';if(full){o.n.style.height=o.h*r+'px';const i=o.n.querySelector(':scope>.in');if(i)i.style.backgroundSize='100% 100%'}})};
+ run();onresize=run}}
  if(parent!==window)parent.postMessage({type:'inv:ready'},location.origin);
 };
 const card=async()=>{const c=document.createElement('canvas');c.width=600;c.height=830;const g=c.getContext('2d');g.scale(1.5,1.5);
@@ -1104,6 +1108,7 @@ pack=async function(html){
  let js='';html=html.replace(/<script>([\s\S]*)<\/script>/,(m,code)=>{js=`(()=>{\n${code.trim()}\n;(${listen})();\n})();`;return'<script src="script.js"><\/script>'});
  let at=0;const bounds=(D.hs||Array(Math.ceil(D.h/640)).fill(640)).map(h=>{const v=at;at+=h;return v});
  const doc=new DOMParser().parseFromString(html,'text/html'),{defaults,schema}=sectionize(doc.getElementById('stage'),bounds);
+ const cv=doc.querySelector('.cover');if(cv){doc.body.prepend(cv);const st=doc.createElement('style');st.textContent='.cover:not(.go)~#stage{visibility:hidden}';doc.head.append(st)}
  html='<!doctype html>'+doc.documentElement.outerHTML;
  const reg=`InvitationPlatform.register(${JSON.stringify({id,name,occasion:occ,categories:[occ],defaults,schema},null,1)});\n`;
  files.unshift(['index.html',enc.encode(html)],['script.js',enc.encode(js)],['register.js',enc.encode(reg)],['card.jpg',bytes(await card())]);
