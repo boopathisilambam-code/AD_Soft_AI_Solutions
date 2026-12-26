@@ -589,7 +589,7 @@ function makeZip(files){const enc=new TextEncoder(),out=[],dir=[];let off=0;
 function pack(html){
  const enc=new TextEncoder(),seen=new Map(),files=[];
  html=html.replace(/data:image\/([\w+.-]+);base64,([A-Za-z0-9+\/=]+)/g,(m,type,b64)=>{if(!seen.has(m)){const name=`images/img${seen.size+1}.${type.replace('jpeg','jpg').replace('+xml','')}`;seen.set(m,name);files.push([name,Uint8Array.from(atob(b64),c=>c.charCodeAt(0))])}return seen.get(m)});
- let js='';html=html.replace(/<script>([\s\S]*)<\/script>/,(m,code)=>{js=code.trim();return'<script src="register.js"><\/script>'});
+ let js='';html=html.replace(/<script>([\s\S]*)<\/script>/,(m,code)=>{js='(()=>{\n'+code.trim()+'\n})();';return'<script src="register.js"><\/script>'});
  if(!files.length)files.push(['images/readme.txt',enc.encode('Invitation images inga varum.')]);
  files.unshift(['index.html',enc.encode(html)],['register.js',enc.encode(js)]);
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(makeZip(files),{type:'application/zip'}));a.download='invitation.zip';a.click();
@@ -1063,6 +1063,73 @@ const extra=function(root){
 live=new Function('root',`(${live})(root);(${extra})(root)`);
 draw();
 }
+</script>
+<script>
+{
+/* export in the admin panel's format: index.html, script.js, register.js, card.jpg */
+const base=draw;draw=p=>{base(p);if(p)D.els.forEach((e,i)=>{if(e.text&&(!e.shape||e.shape.startsWith('btn-'))&&!e.svg){const n=stage.querySelector(`.el[data-i="${i}"]>.in`);if(n)n.dataset.f='t'+i}})};
+const listen=function(){
+ const url=(v,b)=>/^(templates\/)/.test(v)?new URL(v,b||location.href).href:v;
+ addEventListener('message',e=>{const m=e.data||{};
+  if(m.type==='inv:open')document.querySelector('.cover:not(.go)')?.click();
+  if(m.type==='inv:scrollTo')document.querySelector(m.selector)?.scrollIntoView({behavior:'smooth'});
+  if(m.type!=='inv:data')return;const d=m.data||{},off=d._off||[];
+  document.querySelectorAll('#stage>section').forEach(s=>s.style.display=off.includes('#'+s.id)?'none':'');
+  document.querySelectorAll('[data-f]').forEach(n=>{const v=d[n.dataset.f];if(typeof v==='string')n.textContent=v});
+  document.querySelectorAll('[data-img]').forEach(n=>{const v=d[n.dataset.img];if(typeof v==='string')n.style.backgroundImage=v?`url("${url(v,m.base)}")`:''});
+  document.querySelectorAll('[data-lk]').forEach(o=>{const v=d[o.dataset.lk];if(typeof v==='string')o.dataset.link=v});
+  const num=(d.rsvpWhatsapp||'').replace(/\D/g,''),wa=num.length==10?'91'+num:num;
+  if(wa){document.querySelectorAll('[data-link*="wa.me"]').forEach(o=>o.dataset.link=o.dataset.link.replace(/wa\.me\/\d*/,'wa.me/'+wa))}
+  document.querySelectorAll('.rs').forEach(n=>n.dataset.to=wa||d.rsvpEmail||n.dataset.to||'');
+  document.querySelectorAll('[data-date]').forEach(n=>{const v=d[n.dataset.date];if(!v)return;const x=new Date(v+'T10:00');if(isNaN(x))return;if(n.dataset.t){n.dataset.t=v+'T10:00';return}
+   const b=n.querySelectorAll('b'),mo=x.toLocaleString('en',{month:'short'});(b.length==1?[x.getDate()+' '+x.toLocaleString('en',{month:'long'})+' '+x.getFullYear()]:[x.getDate(),mo,x.getFullYear()]).forEach((t,i)=>{if(b[i])b[i].textContent=t})})});
+ if(/[?&]skip=1/.test(location.search))document.querySelector('.cover')?.click();
+ if(parent!==window)parent.postMessage({type:'inv:ready'},location.origin);
+};
+const card=async()=>{const c=document.createElement('canvas');c.width=600;c.height=830;const g=c.getContext('2d');g.scale(1.5,1.5);
+ const gr=g.createLinearGradient(0,0,0,554);gr.addColorStop(0,D.c1);gr.addColorStop(1,D.c2);g.fillStyle=gr;g.fillRect(0,0,400,554);
+ const img=src=>new Promise(ok=>{const m=new Image();m.onload=()=>ok(m);m.onerror=()=>ok();m.src=src});
+ if(D.bg){const m=await img(D.bg);if(m)g.drawImage(m,0,0,400,554)}
+ await document.fonts.ready;
+ for(const e of D.els){if(e.y>500||e.hid)continue;if(e.src){const m=await img(e.src);if(m)g.drawImage(m,e.x,e.y,e.w,e.h||e.w*m.height/m.width)}
+  else if(e.text&&!e.shape){g.fillStyle=e.color;g.font=`${e.size}px "${e.font}"`;g.textAlign='center';g.textBaseline='top';e.text.split('\n').forEach((t,i)=>g.fillText(t,e.x+e.w/2,e.y+i*e.size*1.3,e.w))}}
+ return c.toDataURL('image/jpeg',.88)};
+const bytes=u=>Uint8Array.from(atob(u.split(',')[1]),c=>c.charCodeAt(0));
+pack=async function(html){
+ const name=(prompt('Template name (use a new name for each upload)',D.els.find(e=>e.text)?.text.replace(/\s+/g,' ').slice(0,40)||'My Invitation')||'').trim();if(!name)return;
+ const id=(name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'invite-'+Date.now().toString(36)).slice(0,60).replace(/-$/,'');
+ const all=(name+' '+D.els.map(e=>e.text).join(' ')).toLowerCase(),occ=[['engagement',/engage|ring cere/],['babyshower',/baby/],['birthday',/birthday/],['housewarming',/house|graha|gruha/],['wedding',/wedding|married|muhur/]].find(o=>o[1].test(all))?.[0]||'other';
+ const enc=new TextEncoder(),seen=new Map(),files=[];
+ html=html.replace(/data:image\/([\w+.-]+);base64,([A-Za-z0-9+\/=]+)/g,(m,type)=>{if(!seen.has(m)){const n=`images/img${seen.size+1}.${type.replace('jpeg','jpg').replace('+xml','')}`;seen.set(m,n);files.push([n,bytes(m)])}return seen.get(m)});
+ let js='';html=html.replace(/<script>([\s\S]*)<\/script>/,(m,code)=>{js=`(()=>{\n${code.trim()}\n;(${listen})();\n})();`;return'<script src="script.js"><\/script>'});
+ let at=0;const bounds=(D.hs||Array(Math.ceil(D.h/640)).fill(640)).map(h=>{const v=at;at+=h;return v});
+ const doc=new DOMParser().parseFromString(html,'text/html'),{defaults,schema}=sectionize(doc.getElementById('stage'),bounds);
+ html='<!doctype html>'+doc.documentElement.outerHTML;
+ const reg=`InvitationPlatform.register(${JSON.stringify({id,name,occasion:occ,categories:[occ],defaults,schema},null,1)});\n`;
+ files.unshift(['index.html',enc.encode(html)],['script.js',enc.encode(js)],['register.js',enc.encode(reg)],['card.jpg',bytes(await card())]);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(makeZip(files),{type:'application/zip'}));a.download=id+'.zip';a.click();
+};
+}
+</script>
+<script>
+function sectionize(st,bounds){
+ const doc=st.ownerDocument,kids=[...st.children],defaults={},schema=[],top=n=>parseFloat(n.style.top)||0;
+ const secs=bounds.map((y,i)=>{const s=doc.createElement('section');s.id='s'+i;const end=bounds[i+1]??(parseFloat(st.style.getPropertyValue('--h'))||y+640);s.style.cssText=`position:relative;height:${end-y}px`;st.append(s);return s});
+ kids.forEach(n=>{if(!n.matches('.el,.secbg'))return;let i=bounds.length-1;while(i&&top(n)<bounds[i]-1)i--;n.style.top=top(n)-bounds[i]+'px';secs[i].append(n)});
+ st.style.height='auto';const f=st.querySelector('.foot');if(f){f.style.position='relative';st.append(f)}
+ let t=0,m=0,d=0,l=0;
+ secs.forEach((s,i)=>{const fields=[];let head='',big=0;
+  s.querySelectorAll('.el').forEach(o=>{const n=o.querySelector(':scope>.in');if(!n)return;
+   if(o.dataset.link){const p='l'+l++;o.dataset.lk=p;defaults[p]=o.dataset.link;fields.push({type:'text',path:p,label:(n.textContent.trim()||'Button')+' link'})}
+   if(n.classList.contains('tm')){const p='d'+d++;n.dataset.date=p;const v=(n.dataset.t||'').slice(0,10);defaults[p]=v;fields.push({type:'date',path:p,label:'Event date'});return}
+   if(n.querySelector('.track')){const c=[...n.querySelectorAll('.card')];for(let j=0;j<4;j++){const p='m'+m++;c.forEach((x,k)=>{if(k%4==j)x.dataset.img=p});defaults[p]=(c[j]?.style.backgroundImage.match(/url\("?([^")]+)/)||[])[1]||'';fields.push({type:'image',path:p,label:'Moving photo '+(j+1)})}return}
+   const url=(n.style.backgroundImage.match(/url\("?([^")]+)/)||[])[1],ph=n.classList.contains('ph');
+   if((url&&n.style.backgroundSize!='contain')||ph){const p='m'+m++;n.dataset.img=p;defaults[p]=url||'';if(ph)n.textContent='';fields.push({type:'image',path:p,label:'Photo '+m});return}
+   const text=n.textContent.trim();
+   if(text&&!n.children.length&&!/^\p{Extended_Pictographic}+$/u.test(text)){const p='t'+t++;n.dataset.f=p;defaults[p]=n.textContent;fields.push({type:'textarea',path:p,label:text.replace(/\s+/g,' ').slice(0,30)});const z=parseFloat(n.style.fontSize)||0;if(z>big&&text.length<40&&!/^\d+$/.test(text)){big=z;head=text.replace(/\s+/g,' ')}}});
+  const title=i==0?'Banner':(s.querySelector('.tm')&&big<30?'Save the Date':head||'Section '+(i+1));
+  schema.push(i?{title,target:'#s'+i,fields}:{title,fields})});
+ return{defaults,schema}}
 </script>
 </body>
 </html>
