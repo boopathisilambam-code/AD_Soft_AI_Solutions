@@ -1075,14 +1075,22 @@ const listen=function(){
   if(m.type==='inv:scrollTo')document.querySelector(m.selector)?.scrollIntoView({behavior:'smooth'});
   if(m.type!=='inv:data')return;const d=m.data||{},off=d._off||[];
   document.querySelectorAll('#stage>section').forEach(s=>s.style.display=off.includes('#'+s.id)?'none':'');
-  document.querySelectorAll('[data-f]').forEach(n=>{const v=d[n.dataset.f];if(typeof v==='string')n.textContent=v});
+  document.querySelectorAll('[data-f]').forEach(n=>{n._o??=n.textContent;const v=d[n.dataset.f];if(typeof v==='string')n.textContent=v});
+  const pairs=[...document.querySelectorAll('#s0 [data-f]')].map(n=>[n._o.trim(),n.textContent.trim()]).filter(p=>/^\p{L}{3,30}$/u.test(p[0]));
+  const w=document.createTreeWalker(document.body,4);let q;while(q=w.nextNode()){if(q.parentElement.closest('[data-f],[data-dt],script,style'))continue;q._o??=q.nodeValue;let s=q._o;pairs.forEach(([a,b])=>s=s.split(a).join(b));if(s!==q.nodeValue)q.nodeValue=s}
   document.querySelectorAll('[data-img]').forEach(n=>{const v=d[n.dataset.img];if(typeof v==='string')n.style.backgroundImage=v?`url("${url(v,m.base)}")`:''});
   document.querySelectorAll('[data-lk]').forEach(o=>{const v=d[o.dataset.lk];if(typeof v==='string')o.dataset.link=v});
   const num=(d.rsvpWhatsapp||'').replace(/\D/g,''),wa=num.length==10?'91'+num:num;
   if(wa){document.querySelectorAll('[data-link*="wa.me"]').forEach(o=>o.dataset.link=o.dataset.link.replace(/wa\.me\/\d*/,'wa.me/'+wa))}
   document.querySelectorAll('.rs').forEach(n=>n.dataset.to=wa||d.rsvpEmail||n.dataset.to||'');
-  document.querySelectorAll('[data-date]').forEach(n=>{const v=d[n.dataset.date];if(!v)return;const x=new Date(v+'T10:00');if(isNaN(x))return;if(n.dataset.t){n.dataset.t=v+'T10:00';return}
-   const b=n.querySelectorAll('b'),mo=x.toLocaleString('en',{month:'short'});(b.length==1?[x.getDate()+' '+x.toLocaleString('en',{month:'long'})+' '+x.getFullYear()]:[x.getDate(),mo,x.getFullYear()]).forEach((t,i)=>{if(b[i])b[i].textContent=t})})});
+  const v=d.date;if(v){const x=new Date(v+'T10:00');if(!isNaN(x)){const long=x.toLocaleString('en',{month:'long'});
+   document.querySelectorAll('[data-dt]').forEach(n=>n.textContent=n.dataset.dt.replace(/(\d{1,2})(\s*\|?\s*)([A-Za-z]{3,9})(\s*\|?\s*)(\d{4})/,(m,a,s1,b,s2)=>x.getDate()+s1+long+s2+x.getFullYear()));
+   document.querySelectorAll('[data-date]').forEach(n=>{if(n.dataset.t){n.dataset.t=v+'T10:00';return}const b=n.querySelectorAll('b');(b.length==1?[x.getDate()+' '+long+' '+x.getFullYear()]:[x.getDate(),x.toLocaleString('en',{month:'short'}),x.getFullYear()]).forEach((t,i)=>{if(b[i])b[i].textContent=t})});
+   document.querySelectorAll('[data-link*="dates="]').forEach(o=>o.dataset.link=o.dataset.link.replace(/\d{8}(?=T)/g,v.replace(/-/g,'')))}}});
+ const receiver=()=>document.querySelector('.rs')?.dataset.to.trim()||'';
+ document.addEventListener('click',e=>{const b=e.target.closest('.rs button');if(!b)return;e.stopImmediatePropagation();e.preventDefault();const n=b.closest('.rs'),t=receiver(),msg=[...n.querySelectorAll('input,textarea')].map(f=>f.title+': '+f.value).join('\n');
+  const u=t.includes('@')?'mailto:'+t+'?subject=RSVP&body='+encodeURIComponent(msg):'https://wa.me/'+t.replace(/\D/g,'')+'?text='+encodeURIComponent(msg);
+  let a=n.querySelector('a');if(!a){a=document.createElement('a');a.target='_blank';a.rel='noopener';a.style.cssText='display:block;padding:8px;font-weight:600;color:inherit';a.textContent='Not opened? Tap here to send';n.append(a)}a.href=u;window.open(u,'_blank')},true);
  if(/[?&]skip=1/.test(location.search))document.querySelector('.cover')?.click();
  {const st=document.getElementById('stage'),s=st&&st.querySelector(':scope>section');if(s){const H=parseFloat(s.style.height),els=[...s.children].map(n=>({n,t:parseFloat(n.style.top)||0,w:n.offsetWidth,h:n.offsetHeight}));
  const run=()=>{const z=Math.min(innerWidth/400,1.4),h=innerHeight/z,r=Math.max(1,h/H);st.style.zoom=z;s.style.height=H*r+'px';s.style.zoom=Math.min(1,h/H);s.style.width='400px';s.style.margin='0 auto';s.style.overflow='hidden';
@@ -1111,7 +1119,7 @@ pack=async function(html){
  html=html.replace(/data:image\/([\w+.-]+);base64,([A-Za-z0-9+\/=]+)/g,(m,type)=>{if(!seen.has(m)){const n=`images/img${seen.size+1}.${type.replace('jpeg','jpg').replace('+xml','')}`;seen.set(m,n);files.push([n,bytes(m)])}return seen.get(m)});
  let js='';html=html.replace(/<script>([\s\S]*)<\/script>/,(m,code)=>{js=`(()=>{\n${code.trim()}\n;(${listen})();\n})();`;return'<script src="script.js"><\/script>'});
  let at=0;const bounds=(D.hs||Array(Math.ceil(D.h/640)).fill(640)).map(h=>{const v=at;at+=h;return v});
- const doc=new DOMParser().parseFromString(html,'text/html'),{defaults,schema}=sectionize(doc.getElementById('stage'),bounds);
+ const doc=new DOMParser().parseFromString(html,'text/html'),{defaults,schema}=shareFields(doc,sectionize(doc.getElementById('stage'),bounds));
  const cv=doc.querySelector('.cover');if(cv){doc.body.prepend(cv);const st=doc.createElement('style');st.textContent='.cover:not(.go)~#stage{visibility:hidden}';doc.head.append(st)}
  html='<!doctype html>'+doc.documentElement.outerHTML;
  const reg=`InvitationPlatform.register(${JSON.stringify({id,name,occasion:occ,categories:[occ],defaults,schema},null,1)});\n`;
@@ -1139,6 +1147,21 @@ function sectionize(st,bounds){
   const title=i==0?'Banner':(s.querySelector('.tm')&&big<30?'Save the Date':head||'Section '+(i+1));
   schema.push(i?{title,target:'#s'+i,fields}:{title,fields})});
  return{defaults,schema}}
+</script>
+<script>
+function shareFields(doc,r){
+ const re=/(\d{1,2})(\s*\|?\s*)(January|February|March|April|May|June|July|August|September|October|November|December)(\s*\|?\s*)(\d{4})/i,seen={};let date='';
+ const drop=(f,i,g)=>{delete r.defaults[f.path];g.fields.splice(i,1)};
+ r.schema.forEach(g=>{for(let i=0;i<g.fields.length;i++){const f=g.fields[i],v=String(r.defaults[f.path]||'');
+  if(f.type==='date'){if(!seen.d)seen.d=v;drop(f,i--,g);continue}
+  if(f.type==='image'||!v.trim())continue;
+  const attr=/^l\d/.test(f.path)?'data-lk':'data-f',els=[...doc.querySelectorAll(`[${attr}="${f.path}"]`)],m=attr==='data-f'&&v.match(re);
+  if(m){date=date||new Date(`${m[1]} ${m[3]} ${m[5]} 12:00`).toISOString().slice(0,10);els.forEach(n=>{n.dataset.dt=n.textContent;n.removeAttribute('data-f')});drop(f,i--,g);continue}
+  const key=attr+v.trim().toLowerCase();if(seen[key]){els.forEach(n=>n.setAttribute(attr,seen[key]));drop(f,i--,g)}else seen[key]=f.path}});
+ date=date||seen.d||'';
+ if(date){r.defaults.date=date;r.schema[0].fields.unshift({type:'date',path:'date',label:'Event date (updates everywhere)'});
+  const x=new Date(date+'T10:00');doc.querySelectorAll('[data-date]').forEach(n=>{if(n.getAttribute('data-t'))n.setAttribute('data-t',date+'T10:00');else{const b=n.querySelectorAll('b');(b.length==1?[x.getDate()+' '+x.toLocaleString('en',{month:'long'})+' '+x.getFullYear()]:[x.getDate(),x.toLocaleString('en',{month:'short'}),x.getFullYear()]).forEach((t,i)=>{if(b[i])b[i].textContent=t})}})}
+ return r}
 </script>
 </body>
 </html>
