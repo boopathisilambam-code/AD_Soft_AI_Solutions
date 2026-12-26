@@ -1078,6 +1078,7 @@ const listen=function(){
   document.querySelectorAll('[data-f]').forEach(n=>{n._o??=n.textContent;const v=d[n.dataset.f];if(typeof v==='string')n.textContent=v});
   const pairs=[...document.querySelectorAll('#s0 [data-f]')].map(n=>[n._o.trim(),n.textContent.trim()]).filter(p=>/^\p{L}{3,30}$/u.test(p[0]));
   const w=document.createTreeWalker(document.body,4);let q;while(q=w.nextNode()){if(q.parentElement.closest('[data-f],[data-dt],script,style'))continue;q._o??=q.nodeValue;let s=q._o;pairs.forEach(([a,b])=>s=s.split(a).join(b));if(s!==q.nodeValue)q.nodeValue=s}
+  document.querySelectorAll('[data-col]').forEach(n=>{const v=d[n.dataset.col];if(v)n.style.backgroundColor=v});
   document.querySelectorAll('[data-img]').forEach(n=>{const v=d[n.dataset.img];if(typeof v==='string')n.style.backgroundImage=v?`url("${url(v,m.base)}")`:''});
   document.querySelectorAll('[data-lk]').forEach(o=>{const v=d[o.dataset.lk];if(typeof v==='string')o.dataset.link=v});
   const num=(d.rsvpWhatsapp||'').replace(/\D/g,''),wa=num.length==10?'91'+num:num;
@@ -1140,6 +1141,8 @@ function sectionize(st,bounds){
    if(o.dataset.link){const p='l'+l++;o.dataset.lk=p;defaults[p]=o.dataset.link;fields.push({type:'text',path:p,label:(n.textContent.trim()||'Button')+' link'})}
    if(n.classList.contains('tm')){const p='d'+d++;n.dataset.date=p;const v=(n.dataset.t||'').slice(0,10);defaults[p]=v;fields.push({type:'date',path:p,label:'Event date'});return}
    if(n.querySelector('.track')){const c=[...n.querySelectorAll('.card')];for(let j=0;j<4;j++){const p='m'+m++;c.forEach((x,k)=>{if(k%4==j)x.dataset.img=p});defaults[p]=(c[j]?.style.backgroundImage.match(/url\("?([^")]+)/)||[])[1]||'';fields.push({type:'image',path:p,label:'Moving photo '+(j+1)})}return}
+   const rgb=n.style.backgroundColor.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+   if(rgb&&!n.textContent.trim()&&!n.style.backgroundImage&&parseFloat(o.style.width)<=80&&parseFloat(n.style.borderRadius)>=20){const p='c'+(st._c=(st._c||0)+1);n.dataset.col=p;defaults[p]='#'+rgb.slice(1).map(v=>(+v).toString(16).padStart(2,'0')).join('');fields.push({type:'color',path:p,label:'Dress colour '+st._c});return}
    const url=(n.style.backgroundImage.match(/url\("?([^")]+)/)||[])[1],ph=n.classList.contains('ph');
    if((url&&n.style.backgroundSize!='contain')||ph){const p='m'+m++;n.dataset.img=p;defaults[p]=url||'';if(ph)n.textContent='';fields.push({type:'image',path:p,label:'Photo '+m});return}
    const text=n.textContent.trim();
