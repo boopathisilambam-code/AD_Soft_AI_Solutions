@@ -893,7 +893,7 @@ const box=document.createElement('div');box.id='slist';
 const tidy=document.createElement('button');tidy.textContent='Remove empty gaps';tidy.style.width='100%';
 tidy.onclick=()=>change(b=>{for(let i=b.length-1;i>0;i--){if(!b[i].els.length&&!b[i].bg?.img)b.splice(i,1);else trim(b,i)}});
 $('secs').after(tidy,box);
-function list(){box.textContent='';const a=hts();a.forEach((h,i)=>{const r=document.createElement('div'),t=D.els.find(e=>e.text&&at_(e.y)==i)?.text.split('\n')[0].slice(0,18);
+function secList(){box.textContent='';const a=hts();a.forEach((h,i)=>{const r=document.createElement('div'),t=D.els.find(e=>e.text&&at_(e.y)==i)?.text.split('\n')[0].slice(0,18);
  const btn=(label,title,fn,off)=>{const x=document.createElement('button');x.textContent=label;x.title=title;x.disabled=off;x.onclick=fn;r.append(x)};
  const swap=j=>change(b=>{[b[i],b[j]]=[b[j],b[i]];return j});
  btn((i+1)+'. '+(t||'Empty section'),'Go to this section',()=>go(i));
@@ -906,7 +906,7 @@ const base=draw;draw=p=>{stage.classList.toggle('playing',!!p);base(p);
  stage.querySelectorAll('.secbg').forEach(n=>n.remove());
  const a=hts(),f=document.createDocumentFragment();
  Object.entries(D.sec).forEach(([i,c])=>{if(!a[i])return;const b=document.createElement('div'),m=document.createElement('div'),t=document.createElement('em'),v=document.createElement('em');b.className='secbg '+c.fx;b.style.top=top(+i)+'px';b.style.height=a[i]+'px';if(c.img)m.style.backgroundImage=`url("${c.img}")`;m.style.opacity=c.op/100;v.style.cssText=`background:${c.tint};opacity:${c.ta/100};animation:none`;b.append(m,v,t);f.append(b)});
- stage.prepend(f);if(!p&&!drag)list()};
+ stage.prepend(f);if(!p&&!drag)secList()};
 const s0=sync;sync=()=>{s0();const v=+$('sn').value||0;$('sn').textContent='';hts().forEach((h,i)=>$('sn').add(new Option('Section '+(i+1),i)));$('sn').value=Math.min(v,hts().length-1);sec()};
 $('sn').onchange=()=>{sec();go(+$('sn').value)};
 
@@ -1015,6 +1015,53 @@ live=function(root){
  root.querySelectorAll('.rs').forEach(n=>n.querySelector('button').onclick=()=>{const t=n.dataset.to.trim(),m=[...n.querySelectorAll('input,textarea')].map(f=>f.title+': '+f.value).join('\n');if(!t)return alert('RSVP receiver is not set');open(t.includes('@')?`mailto:${t}?subject=RSVP&body=${encodeURIComponent(m)}`:`https://wa.me/${t.replace(/\D/g,'')}?text=${encodeURIComponent(m)}`)})};
 const pd=$('holder').onpointerdown;$('holder').onpointerdown=ev=>{if(stage.classList.contains('playing')&&ev.target.closest('.card,.rs'))return;pd(ev)};
 draw();sync();
+}
+</script>
+<script>
+{
+/* autosave: restore first, then save after every change */
+let ready=false,t,prev='';
+const stat=m=>{const s=$('stat');if(s)s.textContent=m};
+const put_=async()=>{clearTimeout(t);if(!ready)return;const s=JSON.stringify(D);if(s===prev)return;try{const x=(await db).transaction('d','readwrite');x.objectStore('d').put(s,'v13');await new Promise((ok,no)=>{x.oncomplete=ok;x.onerror=x.onabort=no});prev=s;stat('Saved ✓')}catch{stat('This browser view cannot save. Use Save design.')}};
+const later=()=>{clearTimeout(t);t=setTimeout(put_,400)};
+['input','change','click','pointerup','keyup','drop'].forEach(n=>addEventListener(n,later,true));
+addEventListener('visibilitychange',put_);
+const cm=commit;commit=()=>{cm();later()};
+(async()=>{try{const q=(await db).transaction('d').objectStore('d').get('v13');const s=await new Promise((ok,no)=>{q.onsuccess=()=>ok(q.result);q.onerror=no});
+ if(s){const j=JSON.parse(s);D={...j,els:j.els.map(mk)};prev=s;last=pk(JSON.stringify(D));cur=-1;sel.clear();draw();sync();fit();stat('Draft restored')}}catch{stat('This browser view cannot save. Use Save design.')}ready=true})();
+
+/* drag without rebuilding the page */
+let raf=0,ev_;
+const step=()=>{raf=0;if(!drag)return;const ev=ev_,r=stage.getBoundingClientRect(),px=(ev.clientX-r.x)/k,py=(ev.clientY-r.y)/k;let dx=px-drag.px,dy=py-drag.py;if(!drag.go&&Math.hypot(dx,dy)<3)return;drag.go=1;
+ const paint=e=>{const o=stage.querySelector(`.el[data-i="${D.els.indexOf(e)}"]`);if(o)Object.assign(o.style,{left:e.x+'px',top:e.y+'px',width:e.w+'px',height:e.h?e.h+'px':'auto',rotate:e.rot+'deg'});return o};
+ if(drag.h){const{e,s,h:[hx,hy]}=drag,a=s.rot*Math.PI/180,c=Math.cos(a),n=Math.sin(a);
+  if(hy==-2)e.rot=Math.round(Math.atan2(py-s.y-s.h/2,px-s.x-s.w/2)*180/Math.PI+90);
+  else{const w=Math.max(10,s.w+hx*(dx*c+dy*n)),h=Math.max(10,s.h+hy*(dy*c-dx*n)),ox=hx*(w-s.w)/2,oy=hy*(h-s.h)/2;e.w=w;if(hy)e.h=h;e.x=s.x+s.w/2+ox*c-oy*n-w/2;e.y=s.y+s.h/2+ox*n+oy*c-(e.h||s.h)/2}
+  paint(e)}
+ else if(drag.m){const f=drag.m[0];if(f&&Math.abs(f.x+dx+f.e.w/2-200)<6)dx=200-f.e.w/2-f.x;drag.m.forEach(m=>{m.e.x=m.x+dx;m.e.y=m.y+dy;paint(m.e)})}
+ ov.style.visibility='hidden'};
+$('holder').onpointermove=ev=>{if(!drag)return;clearTimeout(press);ev_=ev;raf||=requestAnimationFrame(step)};
+const up=()=>{clearTimeout(press);if(raf){cancelAnimationFrame(raf);step()}ov.style.visibility='';if(drag){const m=drag.go;drag=null;if(m)done()}};
+$('holder').onpointerup=$('holder').onpointercancel=up;
+
+/* modern features */
+const pane=$('secs').closest('aside').children[5],d=document.createElement('details'),h=document.createElement('summary'),row=document.createElement('div');h.textContent='Modern features';row.className='row';d.open=true;d.append(h,row);pane.prepend(d);
+const B=(n,f)=>{const b=document.createElement('button');b.textContent=n;b.onclick=f;row.append(b);return b};
+B('🎵 Add music',()=>{const f=document.createElement('input');f.type='file';f.accept='audio/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{D.music=r.result;done();alert('Music added. It plays on the first tap.')};r.readAsDataURL(f.files[0])};f.click()});
+B('Remove music',()=>{D.music='';done()});
+B('🎊 Confetti on/off',()=>{D.confetti=D.confetti?0:1;done();alert('Confetti '+(D.confetti?'on':'off'))});
+B('Guest name',()=>add({text:'Dear {guest},',x:40,w:320,y:Math.round($('wrap').scrollTop/k)+160,size:26,font:'Great Vibes'}));
+B('Share button',()=>add({shape:'btn-pill',share:1,text:'Share invitation',x:90,w:220,h:50,size:16,color:'#ffffff',y:Math.round($('wrap').scrollTop/k)+200}));
+const base=draw;draw=p=>{base(p);D.els.forEach((e,i)=>{if(e.share)stage.querySelector(`.el[data-i="${i}"]`)?.setAttribute('data-share','1')});
+ stage.dataset.confetti=D.confetti||'';if(p&&D.music){const a=document.createElement('audio');a.src=D.music;a.loop=true;stage.append(a)}};
+const extra=function(root){
+ const name=new URLSearchParams(location.search).get('to')||'Guest';
+ [root,...document.querySelectorAll('.cover')].forEach(n=>{const w=document.createTreeWalker(n,4);let x;while(x=w.nextNode())if(x.nodeValue.includes('{guest}'))x.nodeValue=x.nodeValue.replace('{guest}',name)});
+ const a=root.querySelector('audio');if(a)document.addEventListener('pointerdown',()=>a.play().catch(()=>{}),{once:true});
+ root.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>navigator.share?navigator.share({url:location.href}).catch(()=>{}):open('https://wa.me/?text='+encodeURIComponent(location.href)));
+ if(root.dataset.confetti)for(let i=0;i<60;i++){const s=document.createElement('span');s.style.cssText=`position:fixed;z-index:150;pointer-events:none;top:0;left:${Math.random()*100}%;width:8px;height:14px;background:hsl(${i*47},85%,60%);animation:fall ${2+Math.random()*3}s ${Math.random()*2}s linear both;--h:110vh`;document.body.append(s);setTimeout(()=>s.remove(),7000)}};
+live=new Function('root',`(${live})(root);(${extra})(root)`);
+draw();
 }
 </script>
 </body>
